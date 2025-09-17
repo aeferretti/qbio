@@ -1,0 +1,73 @@
+---
+title: "New Evidence for a Relationship between COVID-19 in Ireland and San Jose 5G Cell
+  Towers"
+author: "Andrew Ferretti"
+date: "2025-09-17"
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+This document briefly details the data, methods, and R scripts used to generate a spurious relationship between the installation of 5G cell towers in San Jose and new cases of COVID-19 in Ireland.
+
+## Data Source
+The data used for this analysis can be found at https://ourworldindata.org/coronavirus and https://data.sanjoseca.gov/dataset/small-cell. 
+
+## Analysis and Results
+The analysis consists of processing the data to determine the number of counts of new COVID cases in Ireland in each monthly period from 2020-2025 and the number of new 5G cell towers installed in the same time period. Linear regression/a simple correlation test is then used to determine the pressence of any relationship.
+
+
+```{r main,include=TRUE,echo=TRUE,message=FALSE, warning=FALSE}
+#Load main libraries
+library(tidyverse)
+library(lubridate)
+library(ggplot2)
+
+#Load the data
+data <- read_csv("~/GitHub/uchicago_qbio/my_code/covid_data.csv")
+cell_data <- read_csv("~/GitHub/uchicago_qbio/my_code/Small_Cell.csv")
+ire_data <- data[data$country == 'Ireland',]
+
+#Transform data to counts of new cases in a month and cell towers installed each month
+month_cases <- NULL
+month_installs <- NULL
+
+end_days = c(31,28,31,30,31,30,31,31,30,31,30,31)
+month_strings = c('01','02','03','04','05','06','07','08','09','10','11','12')
+for (j in 2020:2024) {
+  for (i in 1:12) {
+    #Generate a logical index for each month
+    min_date <- as_datetime(paste(j,'/',month_strings[i],'/01',' 00:00:00+00',sep=''))
+    max_date <- as_datetime(paste(j,'/',month_strings[i],'/',end_days[i],' 00:00:00+00',sep=''))
+    log_cases <- (ire_data$date >= min_date) & (ire_data$date <= max_date)
+    ire_data$date[log_cases]
+    
+    #Generate counts and append to a vector
+    month_cases <- c(month_cases,sum(ire_data$new_cases[log_cases]))
+    log_installs <- (as_datetime(cell_data$INSTALLDATE)  >= min_date) & (as_datetime(cell_data$INSTALLDATE) <= max_date)
+    month_installs <- c(month_installs,sum(log_installs,na.rm = TRUE))
+  }
+}
+
+#Linear Regression
+model <- lm(month_cases ~ month_installs)
+summary(model)
+cor.test(month_cases,month_installs)
+
+#Generate a plot with a fit line
+plot(month_installs,month_cases,xlab='Number of New 5G Cell Towers in the San Jose Area',ylab='New COVID Cases in a Month in Ireland')
+lines(month_installs,model$coefficients[1] + month_installs*model$coefficients[2],col='red')
+
+```
+
+## Explaination of Findings
+It was found that with a high degree of statistical significance (p=5.432e-05), the number of new COVID cases in Ireland is correlated with the number of 5G cell towers installed in San Jose. If one was to engage in believing some conspiracy theories, perhaps we could explain the relationship by claiming that the 5G towers of Silicone Valley broadcast COVID 19 into microchips in people's brain, even all the way in Ireland! 
+
+Of course, this finding is completely ridiculous. For one, there is no obvious causal picture under which 5G towers could be responsible for new COVID cases in Ireland; this is certainly a co-incident correlation. Additionally, in generating this relationship, we cherry picked which country's COVID data we used by trial and error (i.e., we tried different countries until a statistically signigicant finding was produced).
+
+
+
+
